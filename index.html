@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Gestión de Grifo - Control de Turnos</title>
+<style>
+  :root {
+    --primary: #1e3a8a;
+    --primary-light: #2563eb;
+    --accent: #059669;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #cbd5e1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: var(--bg); color: var(--text); padding-bottom: 40px; }
+  header {
+    background: var(--primary); color: white; padding: 14px 20px;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  header h1 { font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+  .user-badge { background: rgba(255,255,255,0.15); padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; display: flex; align-items: center; gap: 10px; }
+  .btn {
+    border: none; border-radius: 6px; padding: 8px 14px; font-size: 0.9rem; font-weight: 600;
+    cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--primary-light); color: white; }
+  .btn-primary:hover { background: #1d4ed8; }
+  .btn-success { background: var(--accent); color: white; }
+  .btn-success:hover { background: #047857; }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-outline { background: white; color: var(--text); border: 1px solid var(--border); }
+  .btn-outline:hover { background: #f8fafc; }
+  .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+  .tabs {
+    display: flex; gap: 6px; padding: 12px 20px 0; background: #e2e8f0; border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 10px 16px; background: transparent; border: none; border-radius: 8px 8px 0 0;
+    font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap;
+  }
+  .tab.active { background: var(--bg); color: var(--primary); border: 1px solid var(--border); border-bottom-color: var(--bg); margin-bottom: -1px; }
+
+  .container { max-width: 1280px; margin: 18px auto; padding: 0 16px; }
+  .hidden { display: none !important; }
+
+  .card {
+    background: var(--card); border-radius: 10px; padding: 16px; margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0;
+  }
+  .card-title { font-size: 1rem; font-weight: 700; color: var(--primary); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+
+  label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
+  input, select {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 0.95rem; background: #fff;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 2px rgba(37,99,235,0.15); }
+  input[readonly] { background: #f1f5f9; color: #334155; font-weight: 600; }
+  .input-edit { background: #fefce8; border-color: #eab308; font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th { background: #f8fafc; color: var(--muted); font-weight: 700; text-align: left; padding: 8px; border-bottom: 2px solid var(--border); font-size: 0.78rem; text-transform: uppercase; }
+  td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }
+  td input { padding: 5px 7px; font-size: 0.88rem; text-align: right; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .subtotal-row { background: #eff6ff; font-weight: 700; color: var(--primary); }
+
+  .summary-box {
+    display: flex; justify-content: space-between; align-items: center; padding: 10px 12px;
+    background: #f8fafc; border-radius: 6px; margin-bottom: 8px; border: 1px solid #e2e8f0;
+  }
+  .summary-box.highlight { background: #eff6ff; border-color: #93c5fd; font-weight: 700; font-size: 1.05rem; }
+  .status-ok { background: #dcfce7 !important; border-color: #22c55e !important; color: #166534; }
+  .status-bad { background: #fee2e2 !important; border-color: #ef4444 !important; color: #991b1b; }
+  .status-warn { background: #fef3c7 !important; border-color: #f59e0b !important; color: #92400e; }
+
+  /* Login */
+  #loginScreen {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #1e3a8a, #0f172a); padding: 16px;
+  }
+  .login-card { background: white; padding: 28px; border-radius: 12px; width: 100%; max-width: 380px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.65); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+  }
+  .modal-content { background: white; border-radius: 10px; max-width: 460px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 20px; }
+  .ticket-paper { font-family: 'Courier New', monospace; font-size: 12px; line-height: 1.35; border: 1px dashed #94a3b8; padding: 14px; background: #fff; }
+  .ticket-center { text-align: center; }
+  .ticket-line { border-top: 1px dashed #64748b; margin: 6px 0; }
+  .ticket-row { display: flex; justify-content: space-between; }
+
+  @media print {
+    body * { visibility: hidden; }
+    #ticketPrintArea, #ticketPrintArea * { visibility: visible; }
+    #ticketPrintArea { position: fixed; left: 0; top: 0; width: 80mm; border: none; padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PANTALLA DE LOGIN -->
+<div id="loginScreen">
+  <div class="login-card">
+    <h2 style="color:var(--primary); margin-bottom:6px; text-align:center;">⛽ Control de Grifo</h2>
+    <p style="color:var(--muted); font-size:0.85rem; text-align:center; margin-bottom:18px;">Gestión de Turnos Encadenados y Caja</p>
+    <div style="margin-bottom:12px;">
+      <label>Usuario</label>
+      <input type="text" id="loginUser" value="admin" placeholder="Ej. admin">
+    </div>
+    <div style="margin-bottom:16px;">
+      <label>Contraseña</label>
+      <input type="password" id="loginPass" value="1234" placeholder="••••">
+    </div>
+    <button class="btn btn-primary" style="width:100%; justify-content:center; padding:11px;" onclick="iniciarSesion()">Ingresar al Sistema</button>
+    <p id="loginError" style="color:var(--danger); font-size:0.82rem; margin-top:10px; text-align:center;"></p>
+    <div style="margin-top:16px; padding-top:12px; border-top:1px solid #e2e8f0; font-size:0.78rem; color:var(--muted);">
+      <strong>Accesos por defecto:</strong><br>
+      Admin: <code>admin</code> / <code>1234</code> &nbsp;|&nbsp; Grifero: <code>grifero1</code> / <code>1111</code>
+    </div>
+  </div>
+</div>
+
+<!-- APLICACION PRINCIPAL -->
+<div id="appScreen" class="hidden">
+  <header>
+    <h1>⛽ Gestión de Grifo <span style="font-size:0.75rem; background:#2563eb; padding:2px 8px; border-radius:10px;">Turnos Encadenados</span></h1>
+    <div class="user-badge">
+      <span id="headerUserInfo">Usuario</span>
+      <span id="cloudBadge" style="font-size:0.75rem; background:#334155; padding:2px 8px; border-radius:8px;">☁️ Local</span>
+      <button class="btn btn-sm btn-danger" onclick="cerrarSesion()">Salir</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="cambiarTab('tabTurno', this)">📋 Turno Actual</button>
+    <button class="tab" onclick="cambiarTab('tabHistorial', this)">📊 Historial y Excel</button>
+    <button class="tab admin-only" onclick="cambiarTab('tabUsuarios', this)">👥 Usuarios</button>
+    <button class="tab admin-only" onclick="cambiarTab('tabNube', this)">☁️ Nube (Sync)</button>
+  </div>
+
+  <!-- TAB 1: TURNO ACTUAL -->
+  <div id="tabTurno" class="container">
+    <div id="bannerModoConsulta" class="hidden" style="background:#fef3c7; border:2px solid #f59e0b; color:#92400e; padding:12px 16px; border-radius:10px; margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <strong>👁️ MODO CONSULTA HISTÓRICA:</strong> Estás viendo cómo se cuadró el turno <span id="lblConsultaInfo" style="font-weight:800;"></span>.
+      </div>
+      <button class="btn btn-sm btn-primary" onclick="salirModoConsulta()">↩ Volver al Turno Activo de Hoy</button>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <span>Datos Generales del Turno</span>
+        <span style="font-size:0.8rem; color:var(--accent);" id="chainNotice">🔗 Entrada vinculada al cierre anterior</span>
+      </div>
+      <div class="grid-4">
+        <div>
+          <label>Folio N°</label>
+          <input type="number" id="turnoFolio" value="1">
+        </div>
+        <div>
+          <label>Fecha</label>
+          <input type="date" id="turnoFecha">
+        </div>
+        <div>
+          <label>Turno Actual</label>
+          <select id="turnoNombre">
+            <option value="MAÑANA (I)">MAÑANA (I)</option>
+            <option value="TARDE (II)">TARDE (II)</option>
+            <option value="NOCHE (III)">NOCHE (III)</option>
+          </select>
+        </div>
+        <div>
+          <label>Responsable / Grifero</label>
+          <input type="text" id="turnoResponsable" readonly>
+        </div>
+      </div>
+    </div>
+
+    <!-- ISLAS DE SURTIDORES -->
+    <div class="grid-3" id="islasContainer"></div>
+
+    <!-- ACEITES Y MEDIOS DE PAGO -->
+    <div class="grid-2">
+      <!-- ACEITES -->
+      <div class="card">
+        <div class="card-title">🛢️ Venta de Aceites (Inventario Encadenado)</div>
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th class="num">Entrada</th>
+              <th class="num">Salida</th>
+              <th class="num">Vend.</th>
+              <th class="num">Precio</th>
+              <th class="num">Total S/</th>
+            </tr>
+          </thead>
+          <tbody id="aceitesBody"></tbody>
+          <tfoot>
+            <tr class="subtotal-row">
+              <td colspan="5">TOTAL VENTA ACEITES</td>
+              <td class="num" id="totalAceitesCell">0.00</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- MEDIOS DIGITALES Y DESCUENTOS -->
+      <div class="card">
+        <div class="card-title">💳 Pagos Digitales y Descuentos</div>
+        <div class="grid-2" style="gap:10px;">
+          <div>
+            <label>Yape (S/)</label>
+            <input type="number" step="0.01" id="pagoYape" class="input-edit" value="0" oninput="recalcularTodo()">
+          </div>
+          <div>
+            <label>Kulki / POS (S/)</label>
+            <input type="number" step="0.01" id="pagoKulki" class="input-edit" value="0" oninput="recalcularTodo()">
+          </div>
+          <div>
+            <label>Transferencias (S/)</label>
+            <input type="number" step="0.01" id="pagoTransf" class="input-edit" value="0" oninput="recalcularTodo()">
+          </div>
+          <div>
+            <label>Descuentos / Serafín (S/)</label>
+            <input type="number" step="0.01" id="pagoDesc" class="input-edit" value="0" oninput="recalcularTodo()">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CREDITOS OTORGADOS Y PAGOS DE CREDITOS -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span>📝 Créditos Otorgados en el Turno</span>
+          <button class="btn btn-sm btn-primary" onclick="agregarFilaCredito('otorgados')">+ Agregar Crédito</button>
+        </div>
+        <table>
+          <thead><tr><th>Cliente / Placa</th><th class="num" style="width:120px;">Monto S/</th><th style="width:40px;"></th></tr></thead>
+          <tbody id="creditosOtorgadosBody"></tbody>
+          <tfoot><tr class="subtotal-row"><td>TOTAL CRÉDITOS OTORGADOS</td><td class="num" id="totalCredOtorgados">0.00</td><td></td></tr></tfoot>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>💵 Cobranza de Créditos en Efectivo</span>
+          <button class="btn btn-sm btn-success" onclick="agregarFilaCredito('pagados')">+ Agregar Cobro</button>
+        </div>
+        <table>
+          <thead><tr><th>Cliente</th><th class="num" style="width:120px;">Monto S/</th><th style="width:40px;"></th></tr></thead>
+          <tbody id="creditosPagadosBody"></tbody>
+          <tfoot><tr class="subtotal-row"><td>TOTAL COBRANZA CRÉDITOS</td><td class="num" id="totalCredPagados">0.00</td><td></td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- CUADRE DE CAJA Y ARQUEO -->
+    <div class="card">
+      <div class="card-title">
+        <span>🧮 Resumen y Cuadre de Caja</span>
+        <button class="btn btn-sm btn-outline" onclick="toggleArqueo()">🪙 Contar Billetes y Monedas</button>
+      </div>
+
+      <!-- PANEL ARQUEO -->
+      <div id="panelArqueo" class="hidden" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid var(--border); margin-bottom:14px;">
+        <p style="font-size:0.82rem; font-weight:700; color:var(--primary); margin-bottom:8px;">Conteo Físico de Billetes y Monedas:</p>
+        <div class="grid-4" id="arqueoInputs"></div>
+        <div style="text-align:right; margin-top:8px; font-weight:700; color:var(--accent);">
+          Total Contado en Arqueo: S/ <span id="arqueoTotalSpan">0.00</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="summary-box"><span>Total Surtidores (Isla 1 + 2 + 3):</span><strong id="resSurtidores">S/ 0.00</strong></div>
+          <div class="summary-box"><span>(+) Total Venta de Aceites:</span><strong id="resAceites">S/ 0.00</strong></div>
+          <div class="summary-box"><span>(+) Cobranza de Créditos en Efectivo:</span><strong id="resCobranzas">S/ 0.00</strong></div>
+          <div class="summary-box"><span>(-) Yape + Kulki + Transferencias + Desc.:</span><strong id="resDigitales">S/ 0.00</strong></div>
+          <div class="summary-box"><span>(-) Créditos Otorgados:</span><strong id="resCreditos">S/ 0.00</strong></div>
+        </div>
+        <div>
+          <div class="summary-box highlight">
+            <span>EFECTIVO ESPERADO EN CAJA:</span>
+            <span id="resEsperado">S/ 0.00</span>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label>Efectivo Físico Entregado (S/)</label>
+            <input type="number" step="0.01" id="efectivoFisico" class="input-edit" style="font-size:1.15rem;" value="0" oninput="recalcularTodo()">
+          </div>
+          <div class="summary-box highlight" id="boxDiferencia">
+            <span id="lblDiferencia">DIFERENCIA (CUADRE EXACTO):</span>
+            <span id="resDiferencia">S/ 0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px; display:flex; flex-wrap:wrap; gap:10px; justify-content:flex-end;">
+        <button class="btn btn-outline" onclick="guardarBorrador()">💾 Guardar Avance</button>
+        <button class="btn btn-success" style="padding:11px 20px; font-size:1rem;" onclick="cerrarTurnoYEncadenar()">
+          🔒 Cerrar Turno y Pasar Salida al Siguiente Turno
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: HISTORIAL -->
+  <div id="tabHistorial" class="container hidden">
+    <div class="card">
+      <div class="card-title">
+        <span>📊 Historial de Turnos Cerrados</span>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-sm btn-primary" onclick="sincronizarDesdeNube()">🔄 Actualizar desde Nube</button>
+          <button class="btn btn-sm btn-success" onclick="exportarCSV()">📥 Descargar Excel (CSV)</button>
+        </div>
+      </div>
+        <div style="display:flex; gap:10px; align-items:center; margin-bottom:12px; flex-wrap:wrap; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #cbd5e1;">
+      <label style="margin:0;">Fecha:</label>
+      <input type="date" id="filtroFechaHistorial" style="width:auto;" onchange="renderizarHistorial()">
+      <label style="margin:0;">Turno:</label>
+      <select id="filtroTurnoHistorial" style="width:auto;" onchange="renderizarHistorial()">
+        <option value="">Todos los turnos</option>
+        <option value="MAÑANA (I)">MAÑANA (I)</option>
+        <option value="TARDE (II)">TARDE (II)</option>
+        <option value="NOCHE (III)">NOCHE (III)</option>
+      </select>
+      <button class="btn btn-sm btn-primary" onclick="verDetalleTurnoFiltrado()">🔍 Ver Cuadre Detallado</button>
+      <button class="btn btn-sm btn-success" onclick="cargarEnTurnoActualFiltrado()">📂 Ver en Turno Actual</button>
+      <button class="btn btn-sm btn-outline" onclick="document.getElementById('filtroFechaHistorial').value=''; document.getElementById('filtroTurnoHistorial').value=''; renderizarHistorial();">Ver Todos</button>
+    </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Fecha</th>
+              <th>Turno</th>
+              <th>Grifero</th>
+              <th class="num">Surtidores</th>
+              <th class="num">Aceites</th>
+              <th class="num">Esperado</th>
+              <th class="num">Físico</th>
+              <th class="num">Diferencia</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="historialBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: USUARIOS -->
+  <div id="tabUsuarios" class="container hidden">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">➕ Crear Nuevo Usuario / Grifero</div>
+        <div style="margin-bottom:10px;"><label>Nombre Completo</label><input type="text" id="newUserNombre" placeholder="Ej. Juan Pérez"></div>
+        <div style="margin-bottom:10px;"><label>Usuario de Acceso</label><input type="text" id="newUserLogin" placeholder="Ej. juan"></div>
+        <div style="margin-bottom:10px;"><label>Contraseña</label><input type="text" id="newUserPass" placeholder="Ej. 1234"></div>
+        <div style="margin-bottom:12px;">
+          <label>Rol</label>
+          <select id="newUserRol"><option value="grifero">Grifero (Solo opera turnos)</option><option value="admin">Administrador (Acceso total)</option></select>
+        </div>
+        <button class="btn btn-primary" onclick="crearUsuario()">Guardar Usuario</button>
+      </div>
+      <div class="card">
+        <div class="card-title">👥 Usuarios Registrados</div>
+        <table>
+          <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th></th></tr></thead>
+          <tbody id="usuariosBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: NUBE SUPABASE -->
+  <div id="tabNube" class="container hidden">
+    <div class="card" style="max-width:650px; margin:0 auto;">
+      <div class="card-title">☁️ Sincronización en la Nube (Supabase)</div>
+      <p style="font-size:0.85rem; color:var(--muted); margin-bottom:14px;">
+        Conecta tu base de datos de Supabase para respaldar cada cierre de turno automáticamente y verlo desde cualquier celular o computadora.
+      </p>
+      <div style="margin-bottom:12px;">
+        <label>URL del Proyecto (Supabase URL)</label>
+        <input type="text" id="supaUrl" value="https://tnofmirfaasfkyncdka.supabase.co">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label>Clave Pública (Anon / Publishable Key)</label>
+        <input type="text" id="supaKey" placeholder="Pega aquí tu clave sb_publishable_... o eyJ...">
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="guardarYProbarNube()">💾 Guardar y Probar Conexión</button>
+        <button class="btn btn-success" onclick="subirTodoANube()">⬆️ Subir Historial Local a Nube</button>
+      </div>
+      <div id="nubeStatusMsg" style="margin-top:14px; padding:10px; border-radius:6px; font-size:0.88rem; display:none;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL TICKET IMPRIMIBLE -->
+<div id="ticketModal" class="modal-backdrop hidden">
+  <div class="modal-content">
+    <div id="ticketPrintArea" class="ticket-paper"></div>
+    <div style="margin-top:14px; display:flex; justify-content:space-between; gap:8px;">
+      <button class="btn btn-outline" onclick="cerrarModalTicket()">Cerrar</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimir Ticket / PDF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== ESTRUCTURA INICIAL ====================
+const ISLAS_DEF = [
+  {
+    id: 'isla1', nombre: 'ISLA 1',
+    mangueras: [
+      { id: 'i1_p1a', nombre: 'PREMIUM (1) - A', entrada: 510.60 },
+      { id: 'i1_r2a', nombre: 'REGULAR (2) - A', entrada: 4584.36 },
+      { id: 'i1_d1a', nombre: 'DIESEL - A', entrada: 2656.77 },
+      { id: 'i1_p1b', nombre: 'PREMIUM (1) - B', entrada: 609.92 },
+      { id: 'i1_r2b', nombre: 'REGULAR (2) - B', entrada: 1959.91 },
+      { id: 'i1_d1b', nombre: 'DIESEL - B', entrada: 1398.12 }
+    ]
+  },
+  {
+    id: 'isla2', nombre: 'ISLA 2',
+    mangueras: [
+      { id: 'i2_d1', nombre: 'DIESEL (1)', entrada: 9510.20 },
+      { id: 'i2_d2', nombre: 'DIESEL (2)', entrada: 13478.63 }
+    ]
+  },
+  {
+    id: 'isla3', nombre: 'ISLA 3',
+    mangueras: [
+      { id: 'i3_p2a', nombre: 'PREMIUM (2) - A', entrada: 522.29 },
+      { id: 'i3_r2a', nombre: 'REGULAR (2) - A', entrada: 1564.77 },
+      { id: 'i3_d1a', nombre: 'DIESEL - A', entrada: 8005.23 },
+      { id: 'i3_p2b', nombre: 'PREMIUM (2) - B', entrada: 1039.25 },
+      { id: 'i3_r2b', nombre: 'REGULAR (2) - B', entrada: 5997.00 },
+      { id: 'i3_d1b', nombre: 'DIESEL - B', entrada: 1898.60 }
+    ]
+  }
+];
+
+const ACEITES_DEF = [
+  { id: 'ac_husq', nombre: 'HUSQVARNA 2T', entrada: 50, precio: 4.00 },
+  { id: 'ac_stihl', nombre: 'STIHL 2T', entrada: 52, precio: 4.00 },
+  { id: 'ac_mobil', nombre: 'MOBIL SAE 40', entrada: 20, precio: 20.00 },
+  { id: 'ac_motul', nombre: 'MOTUL 5100', entrada: 15, precio: 40.00 }
+];
+
+const DENOMINACIONES = [200, 100, 50, 20, 10, 5, 2, 1, 0.50, 0.20, 0.10];
+
+// ==================== ESTADO GLOBAL ====================
+let usuarios = JSON.parse(localStorage.getItem('grifo_usuarios')) || [
+  { nombre: 'Administrador General', user: 'admin', pass: '1234', rol: 'admin' },
+  { nombre: 'Grifero Turno', user: 'grifero1', pass: '1111', rol: 'grifero' }
+];
+let usuarioActivo = null;
+let historial = JSON.parse(localStorage.getItem('grifo_historial')) || [];
+let estadoTurno = JSON.parse(localStorage.getItem('grifo_turno_actual')) || crearTurnoInicial();
+let supaConfig = JSON.parse(localStorage.getItem('grifo_supa_config')) || {
+  url: 'https://mkqsrclbfygykexiftly.supabase.co',
+  key: 'sb_publishable_ejF6Oyxp-MBjte2SA0mtNg_9P41h55V'
+};
+
+function crearTurnoInicial() {
+  const lecturas = {};
+  ISLAS_DEF.forEach(isla => isla.mangueras.forEach(m => {
+    lecturas[m.id] = { entrada: m.entrada, salida: m.entrada };
+  }));
+  const aceites = {};
+  ACEITES_DEF.forEach(a => {
+    aceites[a.id] = { entrada: a.entrada, salida: a.entrada, precio: a.precio };
+  });
+  return {
+    folio: 1,
+    fecha: new Date().toISOString().split('T')[0],
+    turno: 'MAÑANA (I)',
+    lecturas,
+    aceites,
+    yape: 0, kulki: 0, transf: 0, desc: 0,
+    creditosOtorgados: [],
+    creditosPagados: [],
+    arqueo: {},
+    efectivoFisico: 0
+  };
+}
+
+// ==================== AUTENTICACION ====================
+function iniciarSesion() {
+  const u = document.getElementById('loginUser').value.trim().toLowerCase();
+  const p = document.getElementById('loginPass').value.trim();
+  const found = usuarios.find(x => x.user.toLowerCase() === u && x.pass === p);
+  if (!found) {
+    document.getElementById('loginError').textContent = 'Usuario o contraseña incorrectos.';
+    return;
+  }
+  usuarioActivo = found;
+  document.getElementById('loginError').textContent = '';
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('appScreen').classList.remove('hidden');
+  document.getElementById('headerUserInfo').textContent = `${found.nombre} (${found.rol.toUpperCase()})`;
+  document.getElementById('turnoResponsable').value = found.nombre;
+
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.classList.toggle('hidden', found.rol !== 'admin');
+  });
+
+  document.getElementById('supaUrl').value = supaConfig.url || 'https://mkqsrclbfygykexiftly.supabase.co';
+  document.getElementById('supaKey').value = supaConfig.key || 'sb_publishable_ejF6Oyxp-MBjte2SA0mtNg_9P41h55V';
+  actualizarBadgeNube();
+  renderizarFormularioTurno();
+  renderizarHistorial();
+  renderizarUsuarios();
+  sincronizarDesdeNube(true);
+}
+
+function cerrarSesion() {
+  usuarioActivo = null;
+  document.getElementById('appScreen').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+}
+
+function cambiarTab(tabId, btn) {
+  document.querySelectorAll('.container').forEach(c => c.classList.add('hidden'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(tabId).classList.remove('hidden');
+  btn.classList.add('active');
+}
+
+// ==================== RENDERIZADO DE TURNO ====================
+function renderizarFormularioTurno() {
+  document.getElementById('turnoFolio').value = estadoTurno.folio;
+  document.getElementById('turnoFecha').value = estadoTurno.fecha;
+  document.getElementById('turnoNombre').value = estadoTurno.turno;
+
+  // Islas
+  const cont = document.getElementById('islasContainer');
+  cont.innerHTML = '';
+  ISLAS_DEF.forEach(isla => {
+    let rows = '';
+    isla.mangueras.forEach(m => {
+      const dat = estadoTurno.lecturas[m.id] || { entrada: m.entrada, salida: m.entrada };
+      rows += `
+        <tr>
+          <td style="font-weight:600; font-size:0.8rem;">${m.nombre}</td>
+          <td><input type="number" step="0.01" id="ent_${m.id}" value="${dat.entrada}" ${usuarioActivo?.rol === 'admin' ? '' : 'readonly'} oninput="recalcularTodo()"></td>
+          <td><input type="number" step="0.01" id="sal_${m.id}" class="input-edit" value="${dat.salida}" oninput="recalcularTodo()"></td>
+          <td class="num" id="dif_${m.id}" style="font-weight:700;">0.00</td>
+        </tr>`;
+    });
+    cont.innerHTML += `
+      <div class="card">
+        <div class="card-title">⛽ ${isla.nombre}</div>
+        <table>
+          <thead><tr><th>Surtidor</th><th class="num">Entrada</th><th class="num">Salida</th><th class="num">Saldo</th></tr></thead>
+          <tbody>${rows}</tbody>
+          <tfoot><tr class="subtotal-row"><td colspan="3">SUBTOTAL ${isla.nombre}</td><td class="num" id="sub_${isla.id}">0.00</td></tr></tfoot>
+        </table>
+      </div>`;
+  });
+
+  // Aceites
+  const acBody = document.getElementById('aceitesBody');
+  acBody.innerHTML = '';
+  ACEITES_DEF.forEach(a => {
+    const dat = estadoTurno.aceites[a.id] || { entrada: a.entrada, salida: a.entrada, precio: a.precio };
+    acBody.innerHTML += `
+      <tr>
+        <td style="font-weight:600;">${a.nombre}</td>
+        <td><input type="number" id="acent_${a.id}" value="${dat.entrada}" ${usuarioActivo?.rol === 'admin' ? '' : 'readonly'} oninput="recalcularTodo()"></td>
+        <td><input type="number" id="acsal_${a.id}" class="input-edit" value="${dat.salida}" oninput="recalcularTodo()"></td>
+        <td class="num" id="acvend_${a.id}">0</td>
+        <td><input type="number" step="0.10" id="acprec_${a.id}" value="${dat.precio}" ${usuarioActivo?.rol === 'admin' ? '' : 'readonly'} oninput="recalcularTodo()"></td>
+        <td class="num" id="actot_${a.id}" style="font-weight:700;">0.00</td>
+      </tr>`;
+  });
+
+  // Pagos
+  document.getElementById('pagoYape').value = estadoTurno.yape || 0;
+  document.getElementById('pagoKulki').value = estadoTurno.kulki || 0;
+  document.getElementById('pagoTransf').value = estadoTurno.transf || 0;
+  document.getElementById('pagoDesc').value = estadoTurno.desc || 0;
+  document.getElementById('efectivoFisico').value = estadoTurno.efectivoFisico || 0;
+
+  // Creditos
+  renderizarListaCreditos('otorgados', estadoTurno.creditosOtorgados || []);
+  renderizarListaCreditos('pagados', estadoTurno.creditosPagados || []);
+
+  // Arqueo
+  const arqDiv = document.getElementById('arqueoInputs');
+  arqDiv.innerHTML = '';
+  DENOMINACIONES.forEach(d => {
+    const key = 'd_' + String(d).replace('.', '_');
+    const cant = (estadoTurno.arqueo && estadoTurno.arqueo[key]) || 0;
+    arqDiv.innerHTML += `
+      <div style="display:flex; align-items:center; justify-content:space-between; background:white; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0;">
+        <span style="font-weight:700; font-size:0.85rem;">S/ ${d.toFixed(2)}</span>
+        <input type="number" min="0" id="arq_${key}" value="${cant}" style="width:70px; text-align:right;" oninput="calcularArqueo()">
+      </div>`;
+  });
+
+  recalcularTodo();
+}
+
+function renderizarListaCreditos(tipo, lista) {
+  const tbody = document.getElementById(tipo === 'otorgados' ? 'creditosOtorgadosBody' : 'creditosPagadosBody');
+  tbody.innerHTML = '';
+  lista.forEach((item, idx) => {
+    tbody.innerHTML += `
+      <tr>
+        <td><input type="text" value="${item.nombre}" placeholder="Nombre / Placa" style="text-align:left;" onchange="actualizarCredito('${tipo}', ${idx}, 'nombre', this.value)"></td>
+        <td><input type="number" step="0.01" value="${item.monto}" class="input-edit" oninput="actualizarCredito('${tipo}', ${idx}, 'monto', parseFloat(this.value)||0)"></td>
+        <td><button class="btn btn-sm btn-danger" onclick="eliminarCredito('${tipo}', ${idx})">✕</button></td>
+      </tr>`;
+  });
+}
+
+function agregarFilaCredito(tipo) {
+  const arr = tipo === 'otorgados' ? estadoTurno.creditosOtorgados : estadoTurno.creditosPagados;
+  arr.push({ nombre: '', monto: 0 });
+  renderizarListaCreditos(tipo, arr);
+  recalcularTodo();
+}
+
+function actualizarCredito(tipo, idx, campo, val) {
+  const arr = tipo === 'otorgados' ? estadoTurno.creditosOtorgados : estadoTurno.creditosPagados;
+  arr[idx][campo] = val;
+  recalcularTodo();
+}
+
+function eliminarCredito(tipo, idx) {
+  const arr = tipo === 'otorgados' ? estadoTurno.creditosOtorgados : estadoTurno.creditosPagados;
+  arr.splice(idx, 1);
+  renderizarListaCreditos(tipo, arr);
+  recalcularTodo();
+}
+
+function toggleArqueo() {
+  document.getElementById('panelArqueo').classList.toggle('hidden');
+}
+
+function calcularArqueo() {
+  let total = 0;
+  estadoTurno.arqueo = {};
+  DENOMINACIONES.forEach(d => {
+    const key = 'd_' + String(d).replace('.', '_');
+    const cant = parseInt(document.getElementById('arq_' + key).value) || 0;
+    estadoTurno.arqueo[key] = cant;
+    total += cant * d;
+  });
+  document.getElementById('arqueoTotalSpan').textContent = total.toFixed(2);
+  document.getElementById('efectivoFisico').value = total.toFixed(2);
+  recalcularTodo();
+}
+
+// ==================== CALCULOS ====================
+function recalcularTodo() {
+  let totalSurtidores = 0;
+  const subtotalesIslas = {};
+
+  ISLAS_DEF.forEach(isla => {
+    let sub = 0;
+    isla.mangueras.forEach(m => {
+      const ent = parseFloat(document.getElementById('ent_' + m.id).value) || 0;
+      const sal = parseFloat(document.getElementById('sal_' + m.id).value) || 0;
+      const dif = sal - ent;
+      const difCell = document.getElementById('dif_' + m.id);
+      difCell.textContent = dif.toFixed(2);
+      difCell.style.color = dif < 0 ? 'var(--danger)' : 'var(--text)';
+      sub += dif;
+    });
+    document.getElementById('sub_' + isla.id).textContent = sub.toFixed(2);
+    subtotalesIslas[isla.id] = sub;
+    totalSurtidores += sub;
+  });
+
+  let totalAceites = 0;
+  ACEITES_DEF.forEach(a => {
+    const ent = parseFloat(document.getElementById('acent_' + a.id).value) || 0;
+    const sal = parseFloat(document.getElementById('acsal_' + a.id).value) || 0;
+    const prec = parseFloat(document.getElementById('acprec_' + a.id).value) || 0;
+    const vend = ent - sal;
+    const tot = vend * prec;
+    document.getElementById('acvend_' + a.id).textContent = vend;
+    document.getElementById('actot_' + a.id).textContent = tot.toFixed(2);
+    totalAceites += tot;
+  });
+  document.getElementById('totalAceitesCell').textContent = totalAceites.toFixed(2);
+
+  const yape = parseFloat(document.getElementById('pagoYape').value) || 0;
+  const kulki = parseFloat(document.getElementById('pagoKulki').value) || 0;
+  const transf = parseFloat(document.getElementById('pagoTransf').value) || 0;
+  const desc = parseFloat(document.getElementById('pagoDesc').value) || 0;
+  const totalDigitales = yape + kulki + transf + desc;
+
+  const totalCredOtorg = (estadoTurno.creditosOtorgados || []).reduce((s, x) => s + (parseFloat(x.monto) || 0), 0);
+  const totalCredPag = (estadoTurno.creditosPagados || []).reduce((s, x) => s + (parseFloat(x.monto) || 0), 0);
+  document.getElementById('totalCredOtorgados').textContent = totalCredOtorg.toFixed(2);
+  document.getElementById('totalCredPagados').textContent = totalCredPag.toFixed(2);
+
+  const esperado = totalSurtidores + totalAceites + totalCredPag - totalDigitales - totalCredOtorg;
+  const fisico = parseFloat(document.getElementById('efectivoFisico').value) || 0;
+  const diferencia = fisico - esperado;
+
+  document.getElementById('resSurtidores').textContent = 'S/ ' + totalSurtidores.toFixed(2);
+  document.getElementById('resAceites').textContent = 'S/ ' + totalAceites.toFixed(2);
+  document.getElementById('resCobranzas').textContent = 'S/ ' + totalCredPag.toFixed(2);
+  document.getElementById('resDigitales').textContent = 'S/ ' + totalDigitales.toFixed(2);
+  document.getElementById('resCreditos').textContent = 'S/ ' + totalCredOtorg.toFixed(2);
+  document.getElementById('resEsperado').textContent = 'S/ ' + esperado.toFixed(2);
+  document.getElementById('resDiferencia').textContent = 'S/ ' + diferencia.toFixed(2);
+
+  const box = document.getElementById('boxDiferencia');
+  const lbl = document.getElementById('lblDiferencia');
+  box.classList.remove('status-ok', 'status-bad', 'status-warn');
+  if (Math.abs(diferencia) < 0.01) {
+    box.classList.add('status-ok');
+    lbl.textContent = 'DIFERENCIA (CUADRE EXACTO):';
+  } else if (diferencia < 0) {
+    box.classList.add('status-bad');
+    lbl.textContent = 'DIFERENCIA (FALTANTE EN CAJA):';
+  } else {
+    box.classList.add('status-warn');
+    lbl.textContent = 'DIFERENCIA (SOBRANTE EN CAJA):';
+  }
+
+  return {
+    subtotalesIslas, totalSurtidores, totalAceites, yape, kulki, transf, desc,
+    totalDigitales, totalCredOtorg, totalCredPag, esperado, fisico, diferencia
+  };
+}
+
+function capturarEstadoActual() {
+  const calc = recalcularTodo();
+  const lecturas = {};
+  ISLAS_DEF.forEach(isla => isla.mangueras.forEach(m => {
+    lecturas[m.id] = {
+      nombre: m.nombre,
+      isla: isla.nombre,
+      entrada: parseFloat(document.getElementById('ent_' + m.id).value) || 0,
+      salida: parseFloat(document.getElementById('sal_' + m.id).value) || 0
+    };
+  }));
+  const aceites = {};
+  ACEITES_DEF.forEach(a => {
+    aceites[a.id] = {
+      nombre: a.nombre,
+      entrada: parseFloat(document.getElementById('acent_' + a.id).value) || 0,
+      salida: parseFloat(document.getElementById('acsal_' + a.id).value) || 0,
+      precio: parseFloat(document.getElementById('acprec_' + a.id).value) || 0
+    };
+  });
+  return {
+    id: Date.now(),
+    folio: parseInt(document.getElementById('turnoFolio').value) || 1,
+    fecha: document.getElementById('turnoFecha').value,
+    turno: document.getElementById('turnoNombre').value,
+    responsable: document.getElementById('turnoResponsable').value,
+    lecturas, aceites,
+    yape: calc.yape, kulki: calc.kulki, transf: calc.transf, desc: calc.desc,
+    creditosOtorgados: JSON.parse(JSON.stringify(estadoTurno.creditosOtorgados || [])),
+    creditosPagados: JSON.parse(JSON.stringify(estadoTurno.creditosPagados || [])),
+    arqueo: JSON.parse(JSON.stringify(estadoTurno.arqueo || {})),
+    efectivoFisico: calc.fisico,
+    resumen: calc
+  };
+}
+
+function guardarBorrador() {
+  const snap = capturarEstadoActual();
+  estadoTurno = { ...estadoTurno, ...snap };
+  localStorage.setItem('grifo_turno_actual', JSON.stringify(estadoTurno));
+  alert('✅ Avance del turno guardado correctamente en este dispositivo.');
+}
+
+// ==================== ENCADENAMIENTO DE TURNOS ====================
+function cerrarTurnoYEncadenar() {
+  const registro = capturarEstadoActual();
+
+  // Validar lecturas negativas
+  for (const k in registro.lecturas) {
+    if (registro.lecturas[k].salida < registro.lecturas[k].entrada) {
+      if (!confirm(`⚠️ Advertencia: La manguera "${registro.lecturas[k].nombre}" tiene una SALIDA menor a la ENTRADA. ¿Deseas continuar de todos modos?`)) return;
+      break;
+    }
+  }
+
+  if (!confirm(`¿Confirmas el cierre del turno ${registro.turno} (${registro.fecha})?
+
+Las lecturas de SALIDA pasarán automáticamente como ENTRADA del siguiente turno.`)) return;
+
+  // Guardar en historial
+  historial.unshift(registro);
+  localStorage.setItem('grifo_historial', JSON.stringify(historial));
+
+  // Subir a Supabase si esta configurado
+  if (supaConfig.url && supaConfig.key) {
+    enviarRegistroNube(registro);
+  }
+
+  // Mostrar ticket
+  mostrarTicket(registro);
+
+  // Calcular siguiente turno y fecha
+  let siguienteTurno = 'MAÑANA (I)';
+  let siguienteFecha = registro.fecha;
+  if (registro.turno === 'MAÑANA (I)') {
+    siguienteTurno = 'TARDE (II)';
+  } else if (registro.turno === 'TARDE (II)') {
+    siguienteTurno = 'NOCHE (III)';
+  } else {
+    siguienteTurno = 'MAÑANA (I)';
+    const d = new Date(registro.fecha + 'T12:00:00');
+    d.setDate(d.getDate() + 1);
+    siguienteFecha = d.toISOString().split('T')[0];
+  }
+
+  // Encadenar lecturas de salida -> entrada
+  const nuevasLecturas = {};
+  for (const k in registro.lecturas) {
+    nuevasLecturas[k] = {
+      entrada: registro.lecturas[k].salida,
+      salida: registro.lecturas[k].salida
+    };
+  }
+  const nuevosAceites = {};
+  for (const k in registro.aceites) {
+    nuevosAceites[k] = {
+      entrada: registro.aceites[k].salida,
+      salida: registro.aceites[k].salida,
+      precio: registro.aceites[k].precio
+    };
+  }
+
+  estadoTurno = {
+    folio: registro.folio + 1,
+    fecha: siguienteFecha,
+    turno: siguienteTurno,
+    lecturas: nuevasLecturas,
+    aceites: nuevosAceites,
+    yape: 0, kulki: 0, transf: 0, desc: 0,
+    creditosOtorgados: [],
+    creditosPagados: [],
+    arqueo: {},
+    efectivoFisico: 0
+  };
+
+  localStorage.setItem('grifo_turno_actual', JSON.stringify(estadoTurno));
+  renderizarFormularioTurno();
+  renderizarHistorial();
+}
+
+// ==================== TICKET E HISTORIAL ====================
+function mostrarTicket(reg) {
+  let islasHtml = '';
+  ISLAS_DEF.forEach(isla => {
+    islasHtml += `<div><strong>${isla.nombre}:</strong> S/ ${reg.resumen.subtotalesIslas[isla.id].toFixed(2)}</div>`;
+  });
+
+  const html = `
+    <div class="ticket-center">
+      <strong>ESTACIÓN DE SERVICIOS - GRIFO</strong><br>
+      REPORTE DE CIERRE DE TURNO<br>
+      Folio #${reg.folio} | ${reg.fecha}
+    </div>
+    <div class="ticket-line"></div>
+    <div><strong>Turno:</strong> ${reg.turno}</div>
+    <div><strong>Grifero:</strong> ${reg.responsable}</div>
+    <div class="ticket-line"></div>
+    ${islasHtml}
+    <div class="ticket-row"><span>Total Surtidores:</span><span>S/ ${reg.resumen.totalSurtidores.toFixed(2)}</span></div>
+    <div class="ticket-row"><span>(+) Aceites:</span><span>S/ ${reg.resumen.totalAceites.toFixed(2)}</span></div>
+    <div class="ticket-row"><span>(+) Cobro Créditos:</span><span>S/ ${reg.resumen.totalCredPag.toFixed(2)}</span></div>
+    <div class="ticket-line"></div>
+    <div class="ticket-row"><span>(-) Yape:</span><span>S/ ${reg.yape.toFixed(2)}</span></div>
+    <div class="ticket-row"><span>(-) Kulki/POS:</span><span>S/ ${reg.kulki.toFixed(2)}</span></div>
+    <div class="ticket-row"><span>(-) Transferencias:</span><span>S/ ${reg.transf.toFixed(2)}</span></div>
+    <div class="ticket-row"><span>(-) Descuentos:</span><span>S/ ${reg.desc.toFixed(2)}</span></div>
+    <div class="ticket-row"><span>(-) Créditos Otorg.:</span><span>S/ ${reg.resumen.totalCredOtorg.toFixed(2)}</span></div>
+    <div class="ticket-line"></div>
+    <div class="ticket-row"><strong>EFECTIVO ESPERADO:</strong><strong>S/ ${reg.resumen.esperado.toFixed(2)}</strong></div>
+    <div class="ticket-row"><strong>EFECTIVO FÍSICO:</strong><strong>S/ ${reg.resumen.fisico.toFixed(2)}</strong></div>
+    <div class="ticket-row"><strong>DIFERENCIA:</strong><strong>S/ ${reg.resumen.diferencia.toFixed(2)}</strong></div>
+    <div class="ticket-line"></div>
+    <div class="ticket-center" style="margin-top:24px;">
+      _________________________<br>
+      Firma Responsable
+    </div>
+  `;
+  document.getElementById('ticketPrintArea').innerHTML = html;
+  document.getElementById('ticketModal').classList.remove('hidden');
+}
+
+function cerrarModalTicket() {
+  document.getElementById('ticketModal').classList.add('hidden');
+}
+
+function renderizarHistorial() {
+  const tbody = document.getElementById('historialBody');
+  tbody.innerHTML = '';
+  const filtroFecha = document.getElementById('filtroFechaHistorial')?.value || '';
+  const filtroTurno = document.getElementById('filtroTurnoHistorial')?.value || '';
+
+  const listaFiltrada = historial.filter(r => {
+    const okFecha = !filtroFecha || r.fecha === filtroFecha;
+    const okTurno = !filtroTurno || r.turno === filtroTurno;
+    return okFecha && okTurno;
+  });
+
+  if (listaFiltrada.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; color:var(--muted); padding:20px;">No se encontró ningún turno con esa fecha y turno.</td></tr>';
+    return;
+  }
+  listaFiltrada.forEach((reg) => {
+    const idxReal = historial.indexOf(reg);
+    const dif = reg.resumen.diferencia;
+    const color = Math.abs(dif) < 0.01 ? 'var(--accent)' : (dif < 0 ? 'var(--danger)' : 'var(--warning)');
+    tbody.innerHTML += `
+      <tr>
+        <td>#${reg.folio}</td>
+        <td>${reg.fecha}</td>
+        <td><strong>${reg.turno}</strong></td>
+        <td>${reg.responsable}</td>
+        <td class="num">${reg.resumen.totalSurtidores.toFixed(2)}</td>
+        <td class="num">${reg.resumen.totalAceites.toFixed(2)}</td>
+        <td class="num">${reg.resumen.esperado.toFixed(2)}</td>
+        <td class="num">${reg.resumen.fisico.toFixed(2)}</td>
+        <td class="num" style="font-weight:700; color:${color};">${dif.toFixed(2)}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-sm btn-primary" onclick="verDetalleCompleto(${idxReal})">👁️ Detalle</button>
+          <button class="btn btn-sm btn-outline" onclick="mostrarTicket(historial[${idxReal}])">🧾 Ticket</button>
+        </td>
+      </tr>`;
+  });
+}
+function cargarEnTurnoActualFiltrado() {
+  const f = document.getElementById('filtroFechaHistorial').value;
+  const t = document.getElementById('filtroTurnoHistorial').value;
+  if (!f || !t) {
+    alert('Selecciona primero la Fecha y el Turno que deseas ver en la pantalla principal.');
+    return;
+  }
+  const idx = historial.findIndex(r => r.fecha === f && r.turno === t);
+  if (idx === -1) {
+    alert(`No hay ningún cierre guardado para el ${f} en el turno ${t}.`);
+    return;
+  }
+  cargarRegistroEnPantalla(idx);
+}
+
+function cargarRegistroEnPantalla(idx) {
+  const reg = historial[idx];
+  if (!reg) return;
+
+  if (!window.turnoActivoRespaldo) {
+    window.turnoActivoRespaldo = capturarEstadoActual();
+  }
+
+  estadoTurno = JSON.parse(JSON.stringify(reg));
+  renderizarFormularioTurno();
+  document.getElementById('turnoResponsable').value = reg.responsable || '';
+
+  document.getElementById('bannerModoConsulta').classList.remove('hidden');
+  document.getElementById('lblConsultaInfo').textContent = `${reg.fecha} - ${reg.turno} (Folio #${reg.folio})`;
+  document.querySelectorAll('button[onclick="cerrarTurnoYEncadenar()"], button[onclick="guardarBorrador()"]').forEach(b => b.classList.add('hidden'));
+
+  const btnTab1 = document.querySelectorAll('.tab')[0];
+  cambiarTab('tabTurno', btnTab1);
+}
+
+function salirModoConsulta() {
+  if (window.turnoActivoRespaldo) {
+    estadoTurno = window.turnoActivoRespaldo;
+    window.turnoActivoRespaldo = null;
+  } else {
+    estadoTurno = JSON.parse(localStorage.getItem('grifo_turno_actual')) || crearTurnoInicial();
+  }
+  renderizarFormularioTurno();
+  if (usuarioActivo) document.getElementById('turnoResponsable').value = usuarioActivo.nombre;
+
+  document.getElementById('bannerModoConsulta').classList.add('hidden');
+  document.querySelectorAll('button[onclick="cerrarTurnoYEncadenar()"], button[onclick="guardarBorrador()"]').forEach(b => b.classList.remove('hidden'));
+}
+
+function verDetalleTurnoFiltrado() {
+  const f = document.getElementById('filtroFechaHistorial').value;
+  const t = document.getElementById('filtroTurnoHistorial').value;
+  if (!f || !t) {
+    alert('Selecciona primero la Fecha y el Turno que deseas revisar.');
+    return;
+  }
+  const idx = historial.findIndex(r => r.fecha === f && r.turno === t);
+  if (idx === -1) {
+    alert(`No hay ningún cierre guardado para el ${f} en el turno ${t}.`);
+    return;
+  }
+  verDetalleCompleto(idx);
+}
+
+function verDetalleCompleto(idx) {
+  const reg = historial[idx];
+  if (!reg) return;
+
+  let manguerasHtml = '';
+  for (const k in reg.lecturas) {
+    const m = reg.lecturas[k];
+    const dif = (m.salida - m.entrada).toFixed(2);
+    manguerasHtml += `<div class="ticket-row"><span>${m.nombre} (${m.entrada} → ${m.salida})</span><span>S/ ${dif}</span></div>`;
+  }
+
+  let aceitesHtml = '';
+  for (const k in reg.aceites) {
+    const a = reg.aceites[k];
+    const vend = a.entrada - a.salida;
+    if (vend > 0) {
+      aceitesHtml += `<div class="ticket-row"><span>${a.nombre} (${vend} und x S/ ${a.precio.toFixed(2)})</span><span>S/ ${(vend * a.precio).toFixed(2)}</span></div>`;
+    }
+  }
+  if (!aceitesHtml) aceitesHtml = '<div style="color:#64748b;">Sin venta de aceites</div>';
+
+  const credOtorgHtml = (reg.creditosOtorgados || []).map(c => `<div class="ticket-row"><span>- ${c.nombre || 'Cliente'}</span><span>S/ ${Number(c.monto).toFixed(2)}</span></div>`).join('') || '<div style="color:#64748b;">Ninguno</div>';
+  const credPagHtml = (reg.creditosPagados || []).map(c => `<div class="ticket-row"><span>+ ${c.nombre || 'Cliente'}</span><span>S/ ${Number(c.monto).toFixed(2)}</span></div>`).join('') || '<div style="color:#64748b;">Ninguno</div>';
+
+  const html = `
+    <div class="ticket-center">
+      <strong>DETALLE COMPLETO DE CUADRE</strong><br>
+      Folio #${reg.folio} | ${reg.fecha} | <strong>${reg.turno}</strong><br>
+      Grifero: ${reg.responsable}
+    </div>
+    <div class="ticket-line"></div>
+    <strong>⛽ SURTIDORES (Entrada → Salida = Saldo):</strong>
+    ${manguerasHtml}
+    <div class="ticket-row" style="margin-top:4px;"><strong>TOTAL SURTIDORES:</strong><strong>S/ ${reg.resumen.totalSurtidores.toFixed(2)}</strong></div>
+    <div class="ticket-line"></div>
+    <strong>🛢️ ACEITES VENDIDOS:</strong>
+    ${aceitesHtml}
+    <div class="ticket-row" style="margin-top:4px;"><strong>TOTAL ACEITES:</strong><strong>S/ ${reg.resumen.totalAceites.toFixed(2)}</strong></div>
+    <div class="ticket-line"></div>
+    <strong>📝 CRÉDITOS OTORGADOS (-):</strong>
+    ${credOtorgHtml}
+    <strong>💵 COBROS DE CRÉDITOS (+):</strong>
+    ${credPagHtml}
+    <div class="ticket-line"></div>
+    <strong>💳 PAGOS DIGITALES Y DESCUENTOS:</strong>
+    <div class="ticket-row"><span>Yape:</span><span>S/ ${reg.yape.toFixed(2)}</span></div>
+    <div class="ticket-row"><span>Kulki / POS:</span><span>S/ ${reg.kulki.toFixed(2)}</span></div>
+    <div class="ticket-row"><span>Transferencias:</span><span>S/ ${reg.transf.toFixed(2)}</span></div>
+    <div class="ticket-row"><span>Descuentos:</span><span>S/ ${reg.desc.toFixed(2)}</span></div>
+    <div class="ticket-line"></div>
+    <div class="ticket-row"><strong>EFECTIVO ESPERADO:</strong><strong>S/ ${reg.resumen.esperado.toFixed(2)}</strong></div>
+    <div class="ticket-row"><strong>EFECTIVO FÍSICO:</strong><strong>S/ ${reg.resumen.fisico.toFixed(2)}</strong></div>
+    <div class="ticket-row"><strong>DIFERENCIA:</strong><strong>S/ ${reg.resumen.diferencia.toFixed(2)}</strong></div>
+  `;
+  document.getElementById('ticketPrintArea').innerHTML = html;
+  document.getElementById('ticketModal').classList.remove('hidden');
+}
+
+function exportarCSV() {
+  if (historial.length === 0) { alert('No hay datos en el historial para exportar.'); return; }
+  let csv = '\uFEFF';
+  csv += 'Folio;Fecha;Turno;Responsable;Surtidores;Aceites;CobroCreditos;Yape;Kulki;Transferencias;Descuentos;CreditosOtorgados;EfectivoEsperado;EfectivoFisico;Diferencia\n';
+  historial.forEach(r => {
+    csv += `${r.folio};${r.fecha};"${r.turno}";"${r.responsable}";${r.resumen.totalSurtidores.toFixed(2)};${r.resumen.totalAceites.toFixed(2)};${r.resumen.totalCredPag.toFixed(2)};${r.yape.toFixed(2)};${r.kulki.toFixed(2)};${r.transf.toFixed(2)};${r.desc.toFixed(2)};${r.resumen.totalCredOtorg.toFixed(2)};${r.resumen.esperado.toFixed(2)};${r.resumen.fisico.toFixed(2)};${r.resumen.diferencia.toFixed(2)}\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Reporte_Turnos_Grifo.csv';
+  a.click();
+}
+
+// ==================== USUARIOS ====================
+function renderizarUsuarios() {
+  const tbody = document.getElementById('usuariosBody');
+  tbody.innerHTML = '';
+  usuarios.forEach((u, idx) => {
+    tbody.innerHTML += `
+      <tr>
+        <td>${u.nombre}</td>
+        <td><code>${u.user}</code></td>
+        <td>${u.rol.toUpperCase()}</td>
+        <td>${u.user !== 'admin' ? `<button class="btn btn-sm btn-danger" onclick="eliminarUsuario(${idx})">Eliminar</button>` : ''}</td>
+      </tr>`;
+  });
+}
+
+function crearUsuario() {
+  const nombre = document.getElementById('newUserNombre').value.trim();
+  const user = document.getElementById('newUserLogin').value.trim();
+  const pass = document.getElementById('newUserPass').value.trim();
+  const rol = document.getElementById('newUserRol').value;
+  if (!nombre || !user || !pass) { alert('Completa todos los campos.'); return; }
+  if (usuarios.some(x => x.user.toLowerCase() === user.toLowerCase())) { alert('Ese usuario ya existe.'); return; }
+  usuarios.push({ nombre, user, pass, rol });
+  localStorage.setItem('grifo_usuarios', JSON.stringify(usuarios));
+  document.getElementById('newUserNombre').value = '';
+  document.getElementById('newUserLogin').value = '';
+  document.getElementById('newUserPass').value = '';
+  renderizarUsuarios();
+  alert('✅ Usuario creado.');
+}
+
+function eliminarUsuario(idx) {
+  if (!confirm('¿Eliminar este usuario?')) return;
+  usuarios.splice(idx, 1);
+  localStorage.setItem('grifo_usuarios', JSON.stringify(usuarios));
+  renderizarUsuarios();
+}
+
+// ==================== SUPABASE CLOUD SYNC ====================
+function actualizarBadgeNube() {
+  const badge = document.getElementById('cloudBadge');
+  if (supaConfig.url && supaConfig.key) {
+    badge.textContent = '☁️ Nube Activa';
+    badge.style.background = '#059669';
+  } else {
+    badge.textContent = '☁️ Solo Local';
+    badge.style.background = '#475569';
+  }
+}
+
+async function guardarYProbarNube() {
+  const url = document.getElementById('supaUrl').value.trim().replace(/\/$/, '');
+  const key = document.getElementById('supaKey').value.trim();
+  const msg = document.getElementById('nubeStatusMsg');
+  msg.style.display = 'block';
+
+  if (!url || !key) {
+    msg.style.background = '#fee2e2'; msg.style.color = '#991b1b';
+    msg.textContent = '⚠️ Debes ingresar tanto la URL del Proyecto como la Clave API.';
+    return;
+  }
+
+  supaConfig = { url, key };
+  localStorage.setItem('grifo_supa_config', JSON.stringify(supaConfig));
+  actualizarBadgeNube();
+
+  msg.style.background = '#fef3c7'; msg.style.color = '#92400e';
+  msg.textContent = '⏳ Probando conexión con Supabase...';
+
+  try {
+    const res = await fetch(`${url}/rest/v1/cierres_turno?select=id&limit=1`, {
+      headers: {
+        'apikey': key,
+        'Authorization': `Bearer ${key}`
+      }
+    });
+    if (res.ok) {
+      msg.style.background = '#dcfce7'; msg.style.color = '#166534';
+      msg.textContent = '✅ ¡Conexión exitosa! La tabla "cierres_turno" está lista y sincronizando.';
+    } else {
+      const errText = await res.text();
+      msg.style.background = '#fee2e2'; msg.style.color = '#991b1b';
+      if (res.status === 404 || errText.includes('cierres_turno')) {
+        msg.textContent = '❌ Conectó a Supabase, pero falta crear la tabla "cierres_turno" en el Editor de tablas.';
+      } else if (res.status === 401 || res.status === 403) {
+        msg.textContent = '❌ Clave API inválida o falta la política RLS (revisa que copiaste la clave completa).';
+      } else {
+        msg.textContent = `❌ Error (${res.status}): ${errText}`;
+      }
+    }
+  } catch (e) {
+    msg.style.background = '#fee2e2'; msg.style.color = '#991b1b';
+    msg.textContent = '❌ No se pudo conectar. Verifica la URL del proyecto y tu conexión a internet.';
+  }
+}
+
+async function enviarRegistroNube(reg) {
+  try {
+    await fetch(`${supaConfig.url}/rest/v1/cierres_turno`, {
+      method: 'POST',
+      headers: {
+        'apikey': supaConfig.key,
+        'Authorization': `Bearer ${supaConfig.key}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'resolution=merge-duplicates'
+      },
+      body: JSON.stringify({ id: reg.id, datos: reg })
+    });
+  } catch (e) {
+    console.error('Error subiendo a nube:', e);
+  }
+}
+
+async function subirTodoANube() {
+  if (!supaConfig.url || !supaConfig.key) { alert('Primero configura y prueba la conexión a Supabase.'); return; }
+  if (historial.length === 0) { alert('No hay turnos cerrados en este dispositivo para subir.'); return; }
+  for (const reg of historial) {
+    await enviarRegistroNube(reg);
+  }
+  alert(`✅ Se sincronizaron ${historial.length} turnos con la nube.`);
+}
+
+async function sincronizarDesdeNube(silencioso = false) {
+  if (!supaConfig.url || !supaConfig.key) {
+    if (!silencioso) alert('Configura primero la nube en la pestaña Nube (Sync).');
+    return;
+  }
+  try {
+    const res = await fetch(`${supaConfig.url}/rest/v1/cierres_turno?select=datos&order=id.desc`, {
+      headers: {
+        'apikey': supaConfig.key,
+        'Authorization': `Bearer ${supaConfig.key}`
+      }
+    });
+    if (!res.ok) {
+      if (!silencioso) alert('Error al descargar datos de la nube.');
+      return;
+    }
+    const rows = await res.json();
+    if (rows.length > 0) {
+      historial = rows.map(r => r.datos);
+      localStorage.setItem('grifo_historial', JSON.stringify(historial));
+      renderizarHistorial();
+
+      if (!window.turnoActivoRespaldo) {
+        encadenarDesdeUltimoCierre(historial[0]);
+      }
+
+      if (!silencioso) alert(`✅ Historial y lecturas actualizadas desde la nube (${historial.length} registros).`);
+    } else {
+      if (!silencioso) alert('La nube está conectada, pero aún no tiene registros guardados.');
+    }
+  } catch (e) {
+    if (!silencioso) alert('Error de red al consultar la nube.');
+  }
+}
+
+function encadenarDesdeUltimoCierre(ultimo) {
+  if (!ultimo) return;
+
+  const ordenTurnos = ['MAÑANA (I)', 'TARDE (II)', 'NOCHE (III)'];
+  const idxActual = ordenTurnos.indexOf(ultimo.turno);
+  let sigTurno = 'MAÑANA (I)';
+  let sigFecha = ultimo.fecha;
+
+  if (idxActual === 0) sigTurno = 'TARDE (II)';
+  else if (idxActual === 1) sigTurno = 'NOCHE (III)';
+  else {
+    sigTurno = 'MAÑANA (I)';
+    const partes = ultimo.fecha.split('-');
+    if (partes.length === 3) {
+      const d = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]) + 1);
+      sigFecha = d.toISOString().split('T')[0];
+    }
+  }
+
+  const hayVentasEnPantalla = Object.values(estadoTurno.lecturas || {}).some(m => Number(m.salida) > Number(m.entrada));
+  if (!hayVentasEnPantalla) {
+    estadoTurno.folio = (Number(ultimo.folio) || 0) + 1;
+    estadoTurno.fecha = sigFecha;
+    estadoTurno.turno = sigTurno;
+
+    for (const k in ultimo.lecturas) {
+      if (estadoTurno.lecturas[k]) {
+        estadoTurno.lecturas[k].entrada = ultimo.lecturas[k].salida;
+        estadoTurno.lecturas[k].salida = ultimo.lecturas[k].salida;
+      }
+    }
+    for (const k in ultimo.aceites) {
+      if (estadoTurno.aceites[k]) {
+        estadoTurno.aceites[k].entrada = ultimo.aceites[k].salida;
+        estadoTurno.aceites[k].salida = ultimo.aceites[k].salida;
+      }
+    }
+
+    localStorage.setItem('grifo_turno_actual', JSON.stringify(estadoTurno));
+    renderizarFormularioTurno();
+  }
+}
+</script>
+</body>
+</html>
